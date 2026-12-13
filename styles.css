@@ -1,0 +1,30 @@
+.graph-typography-label-probe {
+  --graph-typography-label-fill: var(--graph-typography-label-color);
+}
+
+.graph-typography-font-options .setting-item:has(.graph-typography-font-option) {
+  padding-block: 0;
+}
+
+.graph-typography-font-options .setting-item:has(.graph-typography-font-option) .setting-item-info {
+  display: none;
+}
+
+.graph-typography-font-options .setting-item:has(.graph-typography-font-option) .setting-item-control {
+  width: 100%;
+}
+
+.graph-typography-font-options button.graph-typography-font-option {
+  width: 100%;
+  height: auto;
+  min-height: var(--input-height);
+  justify-content: flex-start;
+  padding: var(--size-4-2);
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+}
+
+.graph-typography-font-options button.graph-typography-font-option:is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+}

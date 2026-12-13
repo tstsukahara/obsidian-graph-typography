@@ -12,7 +12,7 @@ Requires Obsidian 1.15.1 or later on desktop.
 
 ## Usage
 
-Open **Settings → Graph Typography** and choose an installed font from the searchable font picker. Set a size between 8 and 72 px, or enable a custom text color and choose a color. Use the reset button next to the font picker, clear the size field, or turn off the color toggle to restore each item to Obsidian’s default.
+Open **Settings → Graph Typography** and open **Font family** to preview, search, and select an installed font. Set a size between 8 and 72 px, or enable a custom text color and choose a color. Remove the selected font, clear the size field, or turn off the color toggle to restore each item to Obsidian’s default.
 
 Changes apply to open graphs. Obsidian still controls how labels scale and fade when you zoom. If the selected font is missing or cannot display a character, the label uses a fallback font.
 

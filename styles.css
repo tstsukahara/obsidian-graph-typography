@@ -1,9 +1,29 @@
 .graph-typography-label-probe {
   --graph-typography-label-fill: var(--graph-typography-label-color);
 }
-.graph-typography-selected-font {
-  max-width: 13rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+.graph-typography-font-status:not(:empty) {
+  padding-block: var(--size-4-3);
+  color: var(--text-muted);
+}
+
+.graph-typography-font-results button.graph-typography-font-option {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: var(--input-height);
+  padding: var(--size-4-2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+}
+
+.graph-typography-font-option + .graph-typography-font-option {
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+.graph-typography-font-results button.graph-typography-font-option:is(:hover, :focus-visible) {
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
 }

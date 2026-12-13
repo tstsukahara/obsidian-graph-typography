@@ -12,8 +12,10 @@ Requires Obsidian 1.15.1 or later on desktop.
 
 ## Usage
 
-Open **Settings → Graph Typography** and open **Font family** to preview, search, and select an installed font. Set a size between 8 and 72 px, or enable a custom text color and choose a color. Remove the selected font, clear the size field, or turn off the color toggle to restore each item to Obsidian’s default.
+Open **Settings → Graph Typography → Font families**. Search for installed fonts and add them in the order you want to use them. Drag the handles to change priority, or focus a selected row and press Alt+Up or Alt+Down. Remove all selected fonts to restore Obsidian’s default.
 
-Changes apply to open graphs. Obsidian still controls how labels scale and fade when you zoom. If the selected font is missing or cannot display a character, the label uses a fallback font.
+Labels use the first available font in the list that contains each character. Obsidian’s normal font choices follow your list as fallbacks. Changes apply to open graphs.
+
+You can also set a size between 8 and 72 px or enable a custom text color. Clear the size field or turn off the color toggle to restore the corresponding default.
 
 The font picker uses the Local Font Access API in Obsidian’s desktop app to list installed fonts. Obsidian may ask permission to access font names. Graph Typography uses Obsidian’s internal graph renderer. Changes to that renderer in future Obsidian versions may require a plugin update.

@@ -1,7 +1,7 @@
 import type { View } from "obsidian";
 
 export interface Typography {
-  fontFamily: string | null;
+  fontFamilies: string[];
   fontSize: number | null;
   color: string | null;
 }
@@ -102,9 +102,9 @@ export class GraphTypographySession {
         const settings = session.settings;
         if (!settings) return style;
 
-        if (settings.fontFamily) {
+        if (settings.fontFamilies.length) {
           const fallback = Array.isArray(style.fontFamily) ? style.fontFamily : [style.fontFamily];
-          style.fontFamily = [settings.fontFamily, ...fallback].join(", ");
+          style.fontFamily = [...settings.fontFamilies, ...fallback].join(", ");
         }
         if (settings.fontSize !== null) style.fontSize = settings.fontSize;
         if (session.fill !== null) style.fill = session.fill;

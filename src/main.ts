@@ -1,5 +1,5 @@
-import { ExtraButtonComponent, getLanguage, Notice, Plugin, PluginSettingTab, Setting, SettingGroup, SettingPage } from "obsidian";
-import type { App, ColorComponent, SettingDefinitionItem } from "obsidian";
+import { getLanguage, Notice, Plugin, PluginSettingTab } from "obsidian";
+import type { App, ColorComponent, Setting, SettingDefinitionGroup, SettingDefinitionItem, SettingDefinitionList } from "obsidian";
 import { findRenderer, GraphTypographySession } from "./graph";
 import type { Typography } from "./graph";
 
@@ -10,14 +10,15 @@ const FIRST_COLOR = "#808080";
 
 const strings = {
   en: {
-    font: "Font family",
-    fontDescription: "Search and choose a font installed on this computer.",
-    selectedFont: "Selected font",
+    font: "Font families",
+    fontDescription: "Set the fonts for graph labels in priority order.",
+    selectedFonts: "Selected fonts",
+    fontCount: (count: number) => count === 1 ? "1 font" : `${count} fonts`,
+    fontMissing: "Not installed on this device",
     installedFonts: "Installed fonts",
     searchFonts: "Search font names…",
     loadingFonts: "Loading installed fonts…",
-    noMatchingFonts: "No other installed fonts match your search.",
-    resetFont: "Restore the default font",
+    noOtherFonts: "No other installed fonts are available.",
     defaultFont: "Obsidian default",
     fontListUnavailable: "This version of Obsidian cannot list installed fonts.",
     fontListFailed: "Could not access installed fonts.",
@@ -31,13 +32,14 @@ const strings = {
   },
   ja: {
     font: "フォント",
-    fontDescription: "この端末にインストール済みのフォントを検索して選びます。",
-    selectedFont: "選択中のフォント",
+    fontDescription: "ノード名に使うフォントを優先順に設定します。",
+    selectedFonts: "選択中のフォント",
+    fontCount: (count: number) => `${count}個のフォント`,
+    fontMissing: "この端末にインストールされていません",
     installedFonts: "インストール済みフォント",
     searchFonts: "フォント名を検索…",
     loadingFonts: "インストール済みフォントを取得中…",
-    noMatchingFonts: "検索に一致するほかのフォントはありません。",
-    resetFont: "標準フォントに戻す",
+    noOtherFonts: "追加できるフォントがありません。",
     defaultFont: "Obsidianの標準フォント",
     fontListUnavailable: "このバージョンのObsidianではインストール済みフォントを一覧表示できません。",
     fontListFailed: "インストール済みフォントを取得できませんでした。",
@@ -56,123 +58,43 @@ function text() {
 }
 
 function normalize(data: unknown): Typography {
-  const value = data && typeof data === "object" ? data as Partial<Typography> : {};
-  const fontFamily = typeof value.fontFamily === "string" ? normalizeFamily(value.fontFamily) : null;
+  const value = data && typeof data === "object"
+    ? data as Partial<Typography> & { fontFamily?: unknown } : {};
+  const rawFamilies: unknown[] = Array.isArray(value.fontFamilies) ? value.fontFamilies : [value.fontFamily];
+  const fontFamilies = uniqueFontFamilies(rawFamilies);
   const size = value.fontSize;
   const fontSize = typeof size === "number" && Number.isInteger(size) && size >= MIN_SIZE && size <= MAX_SIZE
     ? size : null;
   const color = typeof value.color === "string" && /^#[a-f0-9]{6}$/i.test(value.color)
     ? value.color.toLowerCase() : null;
-  return { fontFamily, fontSize, color };
+  return { fontFamilies, fontSize, color };
 }
 
-function normalizeFamily(family: string): string | null {
-  const name = family.trim();
-  return name.length <= MAX_FONT_LENGTH && !/[,\r\n]/u.test(name) ? name || null : null;
+function fontKey(name: string): string {
+  return name.normalize("NFKC").toLocaleLowerCase();
+}
+
+function uniqueFontFamilies(values: unknown[]): string[] {
+  const families = new Map<string, string>();
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const name = value.trim();
+    if (!name || name.length > MAX_FONT_LENGTH || /[,\r\n]/u.test(name)) continue;
+    const key = fontKey(name);
+    if (!families.has(key)) families.set(key, name);
+  }
+  return [...families.values()];
 }
 
 interface LocalFontWindow extends Window {
   queryLocalFonts?: () => Promise<{ family: string }[]>;
 }
 
-class FontSettingsPage extends SettingPage {
-  private visible = false;
-
-  constructor(private readonly plugin: GraphTypography) {
-    super();
-  }
-
-  display(): void {
-    this.visible = true;
-    const { containerEl, plugin } = this;
-    const labels = text();
-    containerEl.empty();
-
-    const selected = new SettingGroup(containerEl).setHeading(labels.selectedFont);
-    const current = new Setting(selected.listEl);
-    const refreshSelected = () => {
-      const family = plugin.settings.fontFamily;
-      current.setName(family ?? labels.defaultFont);
-      current.nameEl.style.fontFamily = family ? JSON.stringify(family) : "";
-      reset.setDisabled(family === null);
-    };
-    const changeFont = (family: string | null) => {
-      plugin.update({ fontFamily: family });
-      refreshSelected();
-      renderResults();
-      searchEl.focus({ preventScroll: true });
-    };
-    const reset = new ExtraButtonComponent(current.controlEl)
-      .setIcon("lucide-x")
-      .setTooltip(labels.resetFont)
-      .onClick(() => changeFont(null));
-
-    const installed = new SettingGroup(containerEl).setHeading(labels.installedFonts);
-    let searchEl!: HTMLInputElement;
-    installed.addSearch(search => {
-      searchEl = search.inputEl;
-      search.setPlaceholder(labels.searchFonts).onChange(() => renderResults());
-      searchEl.setAttribute("aria-label", labels.installedFonts);
-    });
-    const status = installed.listEl.createDiv({
-      cls: "graph-typography-font-status",
-      text: labels.loadingFonts,
-      attr: { role: "status" },
-    });
-    const results = installed.listEl.createDiv({ cls: "graph-typography-font-results" });
-    let families: string[] | undefined;
-
-    const renderResults = () => {
-      if (!families) return;
-      const query = searchEl.value.trim().normalize("NFKC").toLocaleLowerCase();
-      results.empty();
-      for (const family of families) {
-        if (family === plugin.settings.fontFamily ||
-            !family.normalize("NFKC").toLocaleLowerCase().includes(query)) continue;
-        const option = results.createEl("button", {
-          cls: "graph-typography-font-option",
-          text: family,
-          attr: { type: "button" },
-        });
-        option.style.fontFamily = JSON.stringify(family);
-        option.addEventListener("click", () => changeFont(family));
-      }
-      status.textContent = results.childElementCount ? "" : labels.noMatchingFonts;
-    };
-
-    searchEl.addEventListener("keydown", event => {
-      if (event.isComposing || event.key !== "ArrowDown") return;
-      const first = results.querySelector("button");
-      if (!first) return;
-      event.preventDefault();
-      first.focus();
-    });
-    refreshSelected();
-
-    const owner = containerEl.ownerDocument.defaultView as LocalFontWindow | null;
-    const fontWindow = owner?.queryLocalFonts ? owner : window as LocalFontWindow;
-    if (!fontWindow.queryLocalFonts) {
-      status.textContent = labels.fontListUnavailable;
-      return;
-    }
-
-    void fontWindow.queryLocalFonts().then(fonts => {
-      if (!this.visible || !containerEl.contains(results)) return;
-      families = [...new Set(fonts.flatMap(({ family }) => normalizeFamily(family) ?? []))]
-        .sort((a, b) => a.localeCompare(b));
-      renderResults();
-    }).catch(error => {
-      console.error("Graph Typography could not query local fonts.", error);
-      if (this.visible) status.textContent = labels.fontListFailed;
-    });
-  }
-
-  hide(): void {
-    this.visible = false;
-  }
-}
-
 class TypographySettings extends PluginSettingTab {
+  private installedFonts: string[] | null = null;
+  private fontListError: string | null = null;
+  private loadingFonts = false;
+
   constructor(app: App, private readonly plugin: GraphTypography) {
     super(app, plugin);
   }
@@ -184,12 +106,113 @@ class TypographySettings extends PluginSettingTab {
         type: "page",
         name: labels.font,
         desc: labels.fontDescription,
-        displayValue: () => this.plugin.settings.fontFamily ?? labels.defaultFont,
-        page: () => new FontSettingsPage(this.plugin),
+        displayValue: () => this.plugin.settings.fontFamilies.length
+          ? labels.fontCount(this.plugin.settings.fontFamilies.length) : labels.defaultFont,
+        items: this.fontPageItems(),
       },
       { name: labels.size, desc: labels.sizeDescription, render: setting => this.renderSize(setting) },
       { name: labels.color, desc: labels.colorDescription, render: setting => this.renderColor(setting) },
     ];
+  }
+
+  private fontPageItems(): SettingDefinitionItem[] {
+    const labels = text();
+    const { fontFamilies } = this.plugin.settings;
+    const installed = this.installedFonts && new Set(this.installedFonts.map(fontKey));
+    const selected = new Set(fontFamilies.map(fontKey));
+
+    return [
+      {
+        type: "list",
+        heading: labels.selectedFonts,
+        emptyState: labels.defaultFont,
+        items: fontFamilies.map(family => ({
+          name: family,
+          desc: installed && !installed.has(fontKey(family)) ? labels.fontMissing : undefined,
+          render: setting => { setting.nameEl.style.fontFamily = JSON.stringify(family); },
+        })),
+        onDelete: index => this.setFontFamilies(fontFamilies.filter((_, i) => i !== index)),
+        onReorder: (from, to) => {
+          const order = [...fontFamilies];
+          const [family] = order.splice(from, 1);
+          order.splice(to, 0, family);
+          this.setFontFamilies(order);
+        },
+      },
+      this.installedFontGroup(selected),
+    ];
+  }
+
+  private installedFontGroup(selected: Set<string>): SettingDefinitionGroup | SettingDefinitionList {
+    const labels = text();
+    if (!this.installedFonts) {
+      return {
+        type: "group",
+        heading: labels.installedFonts,
+        items: [{
+          name: this.fontListError ?? labels.loadingFonts,
+          searchable: false,
+          render: setting => {
+            if (!this.fontListError) void this.loadInstalledFonts(setting.settingEl.ownerDocument);
+          },
+        }],
+      };
+    }
+
+    const choices = this.installedFonts.filter(family => !selected.has(fontKey(family)));
+    return {
+      type: "list",
+      heading: labels.installedFonts,
+      emptyState: labels.noOtherFonts,
+      cls: "graph-typography-font-options",
+      search: {
+        placeholder: labels.searchFonts,
+        match: (def, query) => fontKey(def.name).includes(fontKey(query.trim())),
+      },
+      items: choices.map(family => ({
+        name: family,
+        render: setting => {
+          const option = setting.controlEl.createEl("button", {
+            cls: "graph-typography-font-option",
+            text: family,
+            attr: { type: "button" },
+          });
+          option.style.fontFamily = JSON.stringify(family);
+          option.addEventListener("click", () => {
+            this.setFontFamilies([...this.plugin.settings.fontFamilies, family]);
+          });
+        },
+      })),
+    };
+  }
+
+  private setFontFamilies(fontFamilies: string[]): void {
+    this.plugin.update({ fontFamilies });
+    this.update();
+  }
+
+  private async loadInstalledFonts(doc: Document): Promise<void> {
+    if (this.loadingFonts) return;
+    this.loadingFonts = true;
+    const labels = text();
+    const owner = doc.defaultView as LocalFontWindow | null;
+    const fontWindow = owner?.queryLocalFonts ? owner : window as LocalFontWindow;
+
+    try {
+      const fonts = await fontWindow.queryLocalFonts?.();
+      if (fonts) {
+        this.installedFonts = uniqueFontFamilies(fonts.map(({ family }) => family))
+          .sort((a, b) => a.localeCompare(b));
+      } else {
+        this.fontListError = labels.fontListUnavailable;
+      }
+    } catch (error) {
+      console.error("Graph Typography could not query local fonts.", error);
+      this.fontListError = labels.fontListFailed;
+    } finally {
+      this.loadingFonts = false;
+    }
+    this.update();
   }
 
   private renderSize(setting: Setting): void {
@@ -266,9 +289,9 @@ export default class GraphTypography extends Plugin {
 
   private syncGraphs(): void {
     if (this.stopped) return;
-    const { fontFamily, fontSize, color } = this.settings;
+    const { fontFamilies, fontSize, color } = this.settings;
     const active = new Set<NonNullable<ReturnType<typeof findRenderer>>>();
-    if (fontFamily || fontSize !== null || color) {
+    if (fontFamilies.length || fontSize !== null || color) {
       for (const type of ["graph", "localgraph"]) {
         for (const { view } of this.app.workspace.getLeavesOfType(type)) {
           const renderer = findRenderer(view);

@@ -2,28 +2,29 @@
   --graph-typography-label-fill: var(--graph-typography-label-color);
 }
 
-.graph-typography-font-status:not(:empty) {
-  padding-block: var(--size-4-3);
-  color: var(--text-muted);
+.graph-typography-font-options .setting-item:has(.graph-typography-font-option) {
+  padding-block: 0;
 }
 
-.graph-typography-font-results button.graph-typography-font-option {
-  display: block;
+.graph-typography-font-options .setting-item:has(.graph-typography-font-option) .setting-item-info {
+  display: none;
+}
+
+.graph-typography-font-options .setting-item:has(.graph-typography-font-option) .setting-item-control {
+  width: 100%;
+}
+
+.graph-typography-font-options button.graph-typography-font-option {
   width: 100%;
   height: auto;
   min-height: var(--input-height);
+  justify-content: flex-start;
   padding: var(--size-4-2);
-  border-radius: 0;
   background: transparent;
   box-shadow: none;
   text-align: start;
 }
 
-.graph-typography-font-option + .graph-typography-font-option {
-  border-block-start: var(--border-width) solid var(--background-modifier-border);
-}
-
-.graph-typography-font-results button.graph-typography-font-option:is(:hover, :focus-visible) {
-  border-radius: var(--radius-s);
+.graph-typography-font-options button.graph-typography-font-option:is(:hover, :focus-visible) {
   background: var(--background-modifier-hover);
 }

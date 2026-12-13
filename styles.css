@@ -1,3 +1,9 @@
 .graph-typography-label-probe {
   --graph-typography-label-fill: var(--graph-typography-label-color);
 }
+.graph-typography-selected-font {
+  max-width: 13rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

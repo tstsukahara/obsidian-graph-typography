@@ -1,4 +1,4 @@
-import { getLanguage, Notice, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { FuzzySuggestModal, getLanguage, Notice, Plugin, PluginSettingTab, Setting } from "obsidian";
 import type { App, ColorComponent } from "obsidian";
 import { findRenderer, GraphTypographySession } from "./graph";
 import type { Typography } from "./graph";
@@ -11,26 +11,32 @@ const FIRST_COLOR = "#808080";
 const strings = {
   en: {
     font: "Font family",
-    fontDescription: "Enter an installed font name. Clear the field to use the default font.",
+    fontDescription: "Search and choose a font installed on this computer.",
+    chooseFont: "Choose font",
+    defaultFont: "Obsidian default",
+    fontListUnavailable: "This version of Obsidian cannot list installed fonts.",
+    fontListFailed: "Could not access installed fonts.",
     size: "Font size",
     sizeDescription: "Enter a size from 8 to 72 px. Clear the field to use the default size.",
     color: "Text color",
     colorDescription: "Turn on custom color to set the label color.",
     customColor: "Use custom text color",
     sizeError: "Enter a whole number from 8 to 72.",
-    fontError: "Enter one font name.",
     saveError: "Graph Typography could not save settings.",
   },
   ja: {
     font: "フォント",
-    fontDescription: "端末にあるフォント名を入力します。空欄にすると標準のフォントに戻ります。",
+    fontDescription: "この端末にインストール済みのフォントを検索して選びます。",
+    chooseFont: "フォントを選択",
+    defaultFont: "Obsidianの標準フォント",
+    fontListUnavailable: "このバージョンのObsidianではインストール済みフォントを一覧表示できません。",
+    fontListFailed: "インストール済みフォントを取得できませんでした。",
     size: "文字サイズ",
     sizeDescription: "8〜72 pxで指定します。空欄にすると標準のサイズに戻ります。",
     color: "文字色",
     colorDescription: "独自の文字色を使う場合は、トグルをオンにして色を選びます。",
     customColor: "独自の文字色を使う",
     sizeError: "8〜72の整数を入力してください。",
-    fontError: "フォント名を1つ入力してください。",
     saveError: "Graph Typographyの設定を保存できませんでした。",
   },
 };
@@ -51,6 +57,34 @@ function normalize(data: unknown): Typography {
   return { fontFamily, fontSize, color };
 }
 
+interface LocalFontData {
+  family: string;
+}
+
+interface LocalFontWindow extends Window {
+  queryLocalFonts?: () => Promise<LocalFontData[]>;
+}
+
+class FontPicker extends FuzzySuggestModal<LocalFontData> {
+  constructor(app: App, private readonly fonts: LocalFontData[], private readonly onChoose: (family: string) => void) {
+    super(app);
+    this.setPlaceholder(text().chooseFont);
+    this.setInstructions([{ command: "↑↓", purpose: "Navigate" }, { command: "↵", purpose: "Choose font" }]);
+  }
+
+  getItems(): LocalFontData[] {
+    return this.fonts;
+  }
+
+  getItemText(font: LocalFontData): string {
+    return font.family;
+  }
+
+  onChooseItem(font: LocalFontData): void {
+    this.onChoose(font.family);
+  }
+}
+
 class TypographySettings extends PluginSettingTab {
   constructor(app: App, private readonly plugin: GraphTypography) {
     super(app, plugin);
@@ -61,22 +95,15 @@ class TypographySettings extends PluginSettingTab {
     const labels = text();
     containerEl.empty();
 
-    new Setting(containerEl).setName(labels.font).setDesc(labels.fontDescription).addText(component => {
-      const input = component.inputEl;
-      component.setValue(plugin.settings.fontFamily ?? "");
-      input.setAttribute("aria-label", labels.font);
-      input.maxLength = MAX_FONT_LENGTH;
-      input.addEventListener("change", () => {
-        const value = input.value.trim();
-        if (value.includes(",")) {
-          input.setCustomValidity(labels.fontError);
-          input.reportValidity();
-          return;
-        }
-        input.setCustomValidity("");
-        plugin.update({ fontFamily: value || null });
-      });
-    });
+    new Setting(containerEl).setName(labels.font).setDesc(labels.fontDescription)
+      .addButton(button => button.setButtonText(labels.chooseFont).onClick(() => plugin.chooseFont()))
+      .addExtraButton(button => button.setIcon("rotate-ccw").setTooltip(labels.defaultFont)
+        .onClick(() => plugin.update({ fontFamily: null })))
+      .controlEl.prepend(createEl("span", {
+        text: plugin.settings.fontFamily ?? labels.defaultFont,
+        cls: "graph-typography-selected-font",
+        attr: { "aria-live": "polite" },
+      }));
 
     new Setting(containerEl).setName(labels.size).setDesc(labels.sizeDescription).addText(component => {
       const input = component.inputEl;
@@ -119,6 +146,7 @@ export default class GraphTypography extends Plugin {
   private readonly sessions = new Map<NonNullable<ReturnType<typeof findRenderer>>, GraphTypographySession>();
   private pendingSave = Promise.resolve();
   private stopped = false;
+  private fontFamilies: LocalFontData[] | null = null;
 
   async onload(): Promise<void> {
     this.settings = normalize(await this.loadData());
@@ -141,6 +169,33 @@ export default class GraphTypography extends Plugin {
       console.error("Graph Typography could not save settings.", error);
       new Notice(text().saveError);
     });
+  }
+
+  async chooseFont(): Promise<void> {
+    const queryLocalFonts = (window as LocalFontWindow).queryLocalFonts;
+    if (!queryLocalFonts) {
+      new Notice(text().fontListUnavailable);
+      return;
+    }
+    try {
+      this.fontFamilies ??= (await queryLocalFonts())
+        .map(({ family }) => family.trim())
+        .filter((family): family is string => family.length > 0 && family.length <= MAX_FONT_LENGTH && !family.includes(","))
+        .filter((family, index, all) => all.indexOf(family) === index)
+        .sort((a, b) => a.localeCompare(b))
+        .map(family => ({ family }));
+      const fonts = this.fontFamilies;
+      if (fonts.length === 0) {
+        new Notice(text().fontListUnavailable);
+        return;
+      }
+      new FontPicker(this.app, fonts, family => {
+        this.update({ fontFamily: family });
+      }).open();
+    } catch (error) {
+      console.error("Graph Typography could not query local fonts.", error);
+      new Notice(text().fontListFailed);
+    }
   }
 
   private syncGraphs(): void {

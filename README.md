@@ -14,7 +14,7 @@ For each character, the graph uses the first available font in your list that ca
 
 ## Manual installation
 
-Requires Obsidian 1.15.1 or later on desktop.
+Requires Obsidian 1.15.1 or later on desktop or mobile.
 
 1. Download `main.js`, `manifest.json`, and `styles.css` from the [GitHub Releases page](https://github.com/tstsukahara/obsidian-graph-typography/releases).
 2. Copy the three files into `.obsidian/plugins/graph-typography/` in your vault.
@@ -22,7 +22,7 @@ Requires Obsidian 1.15.1 or later on desktop.
 
 ## Compatibility and privacy
 
-The font picker asks Obsidian for the fonts installed on your device. Obsidian may prompt you to allow that access. The plugin stores your selected font names, size, and color in the plugin settings for your vault. It makes no network requests.
+The font picker asks Obsidian for the fonts installed on your device when that feature is available. Obsidian may prompt you to allow that access. On mobile, or when the font list is unavailable, enter a font name manually. The font must be available to Obsidian on that device. The plugin stores your selected font names, size, and color in the plugin settings for your vault. It makes no network requests.
 
 Graph Typography uses Obsidian’s internal graph renderer. An Obsidian update may require a corresponding plugin update.
 

@@ -20,8 +20,13 @@ const strings = {
     loadingFonts: "Loading installed fonts…",
     noOtherFonts: "No other installed fonts are available.",
     defaultFont: "Obsidian default",
-    fontListUnavailable: "This version of Obsidian cannot list installed fonts.",
-    fontListFailed: "Could not access installed fonts.",
+    addFont: "Add a font by name",
+    addFontDescription: "Enter a font family available on this device.",
+    fontNamePlaceholder: "e.g. Hiragino Mincho ProN",
+    add: "Add",
+    invalidFontName: "Enter a font name without commas or line breaks.",
+    fontListUnavailable: "Installed font names are unavailable. Enter a font name above.",
+    fontListFailed: "Could not access installed fonts. Enter a font name above.",
     size: "Font size",
     sizeDescription: "Enter a size from 8 to 72 px. Clear the field to use the default size.",
     color: "Text color",
@@ -41,8 +46,13 @@ const strings = {
     loadingFonts: "インストール済みフォントを取得中…",
     noOtherFonts: "追加できるフォントがありません。",
     defaultFont: "Obsidianの標準フォント",
-    fontListUnavailable: "このバージョンのObsidianではインストール済みフォントを一覧表示できません。",
-    fontListFailed: "インストール済みフォントを取得できませんでした。",
+    addFont: "フォント名を入力して追加",
+    addFontDescription: "この端末で使えるフォント名を入力します。",
+    fontNamePlaceholder: "例：Hiragino Mincho ProN",
+    add: "追加",
+    invalidFontName: "カンマや改行を含まないフォント名を入力してください。",
+    fontListUnavailable: "インストール済みフォントを一覧表示できません。上の欄にフォント名を入力してください。",
+    fontListFailed: "インストール済みフォントを取得できませんでした。上の欄にフォント名を入力してください。",
     size: "文字サイズ",
     sizeDescription: "8〜72 pxで指定します。空欄にすると標準のサイズに戻ります。",
     color: "文字色",
@@ -122,6 +132,43 @@ class TypographySettings extends PluginSettingTab {
     const selected = new Set(fontFamilies.map(fontKey));
 
     return [
+      {
+        type: "group",
+        heading: labels.addFont,
+        items: [{
+          name: labels.addFont,
+          desc: labels.addFontDescription,
+          render: setting => {
+            let input: HTMLInputElement;
+            const addFont = () => {
+              const family = input.value.trim();
+              const currentFamilies = this.plugin.settings.fontFamilies;
+              if (!family || family.length > MAX_FONT_LENGTH || /[,\r\n]/u.test(family)) {
+                input.setCustomValidity(labels.invalidFontName);
+                input.reportValidity();
+                return;
+              }
+              input.setCustomValidity("");
+              if (currentFamilies.some(value => fontKey(value) === fontKey(family))) {
+                input.value = "";
+                return;
+              }
+              this.setFontFamilies([...currentFamilies, family]);
+            };
+            setting.addText(component => {
+              input = component.inputEl;
+              input.placeholder = labels.fontNamePlaceholder;
+              input.setAttribute("aria-label", labels.addFont);
+              input.addEventListener("keydown", event => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addFont();
+                }
+              });
+            }).addButton(button => button.setButtonText(labels.add).onClick(addFont));
+          },
+        }],
+      },
       {
         type: "list",
         heading: labels.selectedFonts,

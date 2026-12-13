@@ -1,1 +1,19 @@
-# obsidian-graph-typography
+# Graph Typography
+
+Customize the font, size, and color of node labels in Obsidian’s global and local graphs. Both views use the same settings.
+
+## Manual installation
+
+Requires Obsidian 1.15.1 or later on desktop.
+
+1. Run `npm ci` and `npm run build`.
+2. Copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/graph-typography/` in your vault.
+3. Enable **Graph Typography** in **Settings → Community plugins**.
+
+## Usage
+
+Open **Settings → Graph Typography**. Enter an installed font’s family name, set a size between 8 and 72 px, or enable a custom text color and choose a color. Clear either text field or turn off the color toggle to restore that item to Obsidian’s default.
+
+Changes apply to open graphs. Obsidian still controls how labels scale and fade when you zoom. If the selected font is missing or cannot display a character, the label uses a fallback font.
+
+Graph Typography uses Obsidian’s internal graph renderer. Changes to that renderer in future Obsidian versions may require a plugin update.

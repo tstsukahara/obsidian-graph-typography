@@ -80,6 +80,15 @@ export class GraphTypographySession {
     this.fill = settings.color ? readLabelColor(this.doc, settings.color) : null;
     this.settings = settings;
     this.syncNodes();
+    void this.renderSettings(settings);
+  }
+
+  private async renderSettings(settings: Typography): Promise<void> {
+    if (settings.fontFamily) {
+      const size = settings.fontSize ?? 16;
+      await this.doc.fonts.load(`${size}px ${JSON.stringify(settings.fontFamily)}`);
+    }
+    if (!this.active || this.settings !== settings) return;
     for (const node of this.nodes.keys()) node.fontDirty = true;
     this.renderer.changed();
   }

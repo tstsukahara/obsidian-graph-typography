@@ -164,6 +164,10 @@ export default class GraphTypography extends Plugin {
 
   update(patch: Partial<Typography>): void {
     const settings = this.settings = normalize({ ...this.settings, ...patch });
+    const fontLabel = document.querySelector<HTMLElement>(".graph-typography-selected-font");
+    if (fontLabel && "fontFamily" in patch) {
+      fontLabel.textContent = settings.fontFamily ?? text().defaultFont;
+    }
     this.syncGraphs();
     this.pendingSave = this.pendingSave.then(() => this.saveData(settings)).catch((error: unknown) => {
       console.error("Graph Typography could not save settings.", error);
